@@ -17,6 +17,7 @@ import subway_gleam/shared/component/last_updated
 import subway_gleam/shared/component/route_bullet.{
   type RouteBullet, route_bullet,
 }
+import subway_gleam/shared/component/stop.{type Stop}
 import subway_gleam/shared/util/live_status.{type LiveStatus}
 import subway_gleam/shared/util/time.{type Time}
 
@@ -92,6 +93,7 @@ pub type Train {
     url: String,
     route: RouteBullet,
     headsign: Option(String),
+    stops: List(Stop),
   )
 }
 
@@ -100,16 +102,18 @@ fn train_decoder() -> decode.Decoder(Train) {
   use url <- decode.field("url", decode.string)
   use route <- decode.field("route", route_bullet.decoder())
   use headsign <- decode.field("headsign", decode.optional(decode.string))
-  Train(id:, url:, route:, headsign:) |> decode.success
+  use stops <- decode.field("stops", decode.list(of: stop.decoder()))
+  Train(id:, url:, route:, headsign:, stops:) |> decode.success
 }
 
 fn train_to_json(train: Train) -> json.Json {
-  let Train(id:, url:, route:, headsign:) = train
+  let Train(id:, url:, route:, headsign:, stops:) = train
   json.object([
     #("id", json.string(rt.trip_id_to_string(id))),
     #("url", json.string(url)),
     #("route", route_bullet.to_json(route)),
     #("headsign", json.nullable(headsign, json.string)),
+    #("stops", json.array(stops, of: stop.to_json)),
   ])
 }
 
@@ -199,6 +203,25 @@ fn connection_li(
     option.None -> element.none()
   }
 
+  let train_details =
+    html.details([attribute.open(True)], [
+      html.summary([], [
+        route_bullet.route_bullet(train.route),
+        train.headsign
+          |> option.map(html.text)
+          |> option.unwrap(or: element.none()),
+      ]),
+      keyed.ol(
+        [attribute.class("stops-list")],
+        list.filter_map(train.stops, stop.li(
+          _,
+          // TODO: should it be none?
+          option.None,
+          current_time,
+        )),
+      ),
+    ])
+
   let arriving_details = case arriving_station {
     option.Some(Station(id:, name:, arrivals:, time:)) ->
       html.details([attribute.open(True)], [
@@ -228,6 +251,7 @@ fn connection_li(
       },
     ]),
     departing_details,
+    train_details,
     arriving_details,
   ])
   |> Ok

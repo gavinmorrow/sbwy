@@ -6,6 +6,7 @@ import gleam/result
 import gleam/time/timestamp
 import lustre/attribute
 import lustre/element/html
+import subway_gleam/server/stop
 import wisp
 
 import subway_gleam/gtfs/rt
@@ -19,6 +20,7 @@ import subway_gleam/server/state
 import subway_gleam/server/state/gtfs_store
 import subway_gleam/server/time_zone
 import subway_gleam/shared/component/connecting_train
+import subway_gleam/shared/component/stop.{type Stop} as _
 import subway_gleam/shared/route/trip.{type Model, Model}
 import subway_gleam/shared/util/live_status
 import subway_gleam/shared/util/time
@@ -90,13 +92,51 @@ fn map_connecting_train(
       dict.get(schedule.trips.headsigns, shape_id)
     })
 
+  let stops = case gtfs_store.trip(data, for: trip_id) {
+    Ok(#(_, stops)) ->
+      map_connecting_trip(
+        stops,
+        arriving_stop |> option.map(fn(stop) { stop.id }),
+        trip_id,
+        schedule,
+      )
+    // TODO: is this the correct error case?
+    Error(Nil) -> []
+  }
+
   trip.Connection(
-    train: trip.Train(id: trip_id, url: train_url, route:, headsign:),
+    train: trip.Train(id: trip_id, url: train_url, route:, headsign:, stops:),
     departing_station: departing_stop
       |> option.map(map_connecting_stop(_, trip_id, schedule, data)),
     arriving_station: arriving_stop
       |> option.map(map_connecting_stop(_, trip_id, schedule, data)),
   )
+}
+
+fn map_connecting_trip(
+  stops: List(rt.TrainStopping),
+  arriving_station: option.Option(st.StopId),
+  trip_id: rt.TripId,
+  schedule: st.Schedule,
+) -> List(Stop) {
+  // Take all stops before the arriving station
+  let #(stops, _) =
+    list.split_while(stops, fn(stop) {
+      option.Some(stop.stop_id) != arriving_station
+    })
+
+  list.filter_map(stops, fn(stop) {
+    result.map(schedule.stations |> dict.get(stop.stop_id), stop.li(
+      _,
+      stop.time,
+      trip_id,
+      schedule,
+      // TODO: connecting trains
+      [],
+      // TODO: before connection
+      False,
+    ))
+  })
 }
 
 fn map_connecting_stop(
