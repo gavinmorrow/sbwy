@@ -58,30 +58,31 @@ pub fn model_to_json(model: Model) -> json.Json {
 pub type Connection {
   Connection(
     train: Train,
-    departing_stop: Option(Stop),
-    arriving_stop: Option(Stop),
+    departing_station: Option(Station),
+    arriving_station: Option(Station),
   )
 }
 
 fn connection_decoder() -> decode.Decoder(Connection) {
   use train <- decode.field("train", train_decoder())
-  use departing_stop <- decode.field(
-    "departing_stop",
-    decode.optional(stop_decoder()),
+  use departing_station <- decode.field(
+    "departing_station",
+    decode.optional(station_decoder()),
   )
-  use arriving_stop <- decode.field(
-    "arriving_stop",
-    decode.optional(stop_decoder()),
+  use arriving_station <- decode.field(
+    "arriving_station",
+    decode.optional(station_decoder()),
   )
-  Connection(train:, departing_stop:, arriving_stop:) |> decode.success
+  Connection(train:, departing_station:, arriving_station:)
+  |> decode.success
 }
 
 fn connection_to_json(connection: Connection) -> json.Json {
-  let Connection(train:, departing_stop:, arriving_stop:) = connection
+  let Connection(train:, departing_station:, arriving_station:) = connection
   json.object([
     #("train", train_to_json(train)),
-    #("departing_stop", json.nullable(departing_stop, stop_to_json)),
-    #("arriving_stop", json.nullable(arriving_stop, stop_to_json)),
+    #("departing_station", json.nullable(departing_station, station_to_json)),
+    #("arriving_station", json.nullable(arriving_station, station_to_json)),
   ])
 }
 
@@ -112,8 +113,8 @@ fn train_to_json(train: Train) -> json.Json {
   ])
 }
 
-pub type Stop {
-  Stop(
+pub type Station {
+  Station(
     id: st.StopId,
     name: Option(String),
     /// Arrivals that are close in time to the transfer
@@ -122,7 +123,7 @@ pub type Stop {
   )
 }
 
-fn stop_decoder() -> decode.Decoder(Stop) {
+fn station_decoder() -> decode.Decoder(Station) {
   use id <- decode.field("id", decode.string |> decode.map(st.StopId))
   use name <- decode.field("name", decode.optional(decode.string))
   use arrivals <- decode.field("arrivals", decode.list(of: arrival.decoder()))
@@ -130,11 +131,11 @@ fn stop_decoder() -> decode.Decoder(Stop) {
     "time",
     decode.int |> decode.map(timestamp.from_unix_seconds),
   )
-  Stop(id:, name:, arrivals:, time:) |> decode.success
+  Station(id:, name:, arrivals:, time:) |> decode.success
 }
 
-fn stop_to_json(stop: Stop) -> json.Json {
-  let Stop(id: st.StopId(id), name:, arrivals:, time:) = stop
+fn station_to_json(stop: Station) -> json.Json {
+  let Station(id: st.StopId(id), name:, arrivals:, time:) = stop
   json.object([
     #("id", json.string(id)),
     #("name", json.nullable(name, json.string)),
@@ -169,19 +170,21 @@ fn connection_li(
   connection: Connection,
   current_time: Time,
 ) -> Result(Element(msg), Nil) {
-  let Connection(train:, departing_stop:, arriving_stop:) = connection
+  let Connection(train:, departing_station:, arriving_station:) = connection
 
   // Ensure that there's no nothing transfers
   use <- bool.guard(
-    when: option.is_none(departing_stop) && option.is_none(arriving_stop),
+    when: option.is_none(departing_station) && option.is_none(arriving_station),
     return: Error(Nil),
   )
 
-  let departing_details = case departing_stop {
-    option.Some(Stop(id:, name:, arrivals:, time:)) ->
+  let departing_details = case departing_station {
+    option.Some(Station(id:, name:, arrivals:, time:)) ->
       html.details([attribute.open(True)], [
         html.summary([], [
-          html.text("Departing: " <> name |> option.unwrap(or: "unknown stop")),
+          html.text(
+            "Departing: " <> name |> option.unwrap(or: "unknown station"),
+          ),
         ]),
         keyed.ol(
           [attribute.class("arrival-list")],
@@ -196,11 +199,13 @@ fn connection_li(
     option.None -> element.none()
   }
 
-  let arriving_details = case arriving_stop {
-    option.Some(Stop(id:, name:, arrivals:, time:)) ->
+  let arriving_details = case arriving_station {
+    option.Some(Station(id:, name:, arrivals:, time:)) ->
       html.details([attribute.open(True)], [
         html.summary([], [
-          html.text("Arriving: " <> name |> option.unwrap(or: "unknown stop")),
+          html.text(
+            "Arriving: " <> name |> option.unwrap(or: "unknown station"),
+          ),
         ]),
         keyed.ol(
           [attribute.class("arrival-list")],

@@ -92,9 +92,9 @@ fn map_connecting_train(
 
   trip.Connection(
     train: trip.Train(id: trip_id, url: train_url, route:, headsign:),
-    departing_stop: departing_stop
+    departing_station: departing_stop
       |> option.map(map_connecting_stop(_, trip_id, schedule, data)),
-    arriving_stop: arriving_stop
+    arriving_station: arriving_stop
       |> option.map(map_connecting_stop(_, trip_id, schedule, data)),
   )
 }
@@ -104,7 +104,7 @@ fn map_connecting_stop(
   trip_id: rt.TripId,
   schedule: st.Schedule,
   data: gtfs_store.Data,
-) -> trip.Stop {
+) -> trip.Station {
   let connecting_train.ConnectingStop(id:, name:, time:) = stop
   let arrivals =
     data
@@ -136,5 +136,5 @@ fn map_connecting_stop(
       // TODO: connecting trains
       [],
     ))
-  trip.Stop(id:, name: option.from_result(name), arrivals:, time:)
+  trip.Station(id:, name: option.from_result(name), arrivals:, time:)
 }
