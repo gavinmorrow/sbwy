@@ -1,0 +1,14 @@
+.layout {
+  display: flex;
+  flex-direction: column;
+
+  & .row {
+    display: flex;
+    flex-direction: row;
+    gap: 1em;
+
+    & > * {
+      flex-grow: 1;
+    }
+  }
+}

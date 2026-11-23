@@ -47,8 +47,8 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
     // TODO: extract all this event source logic into a function
     EventSource(lustre_event_source.Data(data)) -> {
       case json.parse(from: data, using: trip.model_decoder()) {
-        Ok(Model(connections:, last_updated:, current_time: _, event_source: _)) -> #(
-          Model(..model, connections:, last_updated:),
+        Ok(Model(layout:, last_updated:, current_time: _, event_source: _)) -> #(
+          Model(..model, layout:, last_updated:),
           effect.none(),
         )
         Error(_) -> todo as "handle model decode error"

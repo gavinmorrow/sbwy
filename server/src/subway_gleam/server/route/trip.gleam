@@ -1,7 +1,6 @@
 import gleam/dict
 import gleam/list
-import gleam/option
-import gleam/order
+import gleam/option.{type Option}
 import gleam/result
 import gleam/time/timestamp
 import lustre/attribute
@@ -60,12 +59,11 @@ pub fn model(state: state.State, trip_str: String) -> Result(Model, Nil) {
     )
   let current_time = time_zone.now(state.tz_db)
 
-  let connections =
-    connecting_trains.from_str(trip_str, state)
-    |> list.map(map_connecting_train(_, state.schedule, data))
+  let connections = connecting_trains.from_str(trip_str, state)
+  let layout = layout(connections, [], [], state.schedule, data)
 
   Model(
-    connections:,
+    layout:,
     last_updated:,
     current_time:,
     event_source: live_status.Unavailable,
@@ -73,49 +71,88 @@ pub fn model(state: state.State, trip_str: String) -> Result(Model, Nil) {
   |> Ok
 }
 
-fn map_connecting_train(
-  connection: connecting_train.ConnectingTrain,
+fn layout(
+  connections: List(connecting_train.ConnectingTrain),
+  acc_rows: List(List(trip.Widget)),
+  prev_row: List(trip.Widget),
   schedule: st.Schedule,
   data: gtfs_store.Data,
-) -> trip.Connection {
-  let connecting_train.ConnectingTrain(
-    trip_id:,
-    train_url:,
-    route:,
-    departing_stop:,
-    arriving_stop:,
-  ) = connection
+) -> trip.Layout {
+  case connections {
+    [] -> trip.Layout(rows: list.reverse(acc_rows))
+    [connection, ..connections] -> {
+      let connecting_train.ConnectingTrain(
+        trip_id:,
+        train_url:,
+        route:,
+        departing_stop:,
+        arriving_stop:,
+      ) = connection
 
-  let headsign =
-    option.from_result({
-      use shape_id <- result.try(rt.parse_shape_id(trip_id))
-      dict.get(schedule.trips.headsigns, shape_id)
-    })
+      let headsign =
+        option.from_result({
+          use shape_id <- result.try(rt.parse_shape_id(trip_id))
+          dict.get(schedule.trips.headsigns, shape_id)
+        })
 
-  let stops = case gtfs_store.trip(data, for: trip_id) {
-    Ok(#(_, stops)) ->
-      map_connecting_trip(
-        stops,
-        arriving_stop |> option.map(fn(stop) { stop.id }),
-        trip_id,
-        schedule,
-      )
-    // TODO: is this the correct error case?
-    Error(Nil) -> []
+      let stops = case gtfs_store.trip(data, for: trip_id) {
+        Ok(#(_, stops)) ->
+          map_connecting_trip(
+            stops,
+            arriving_stop |> option.map(fn(stop) { stop.id }),
+            trip_id,
+            schedule,
+          )
+        // TODO: is this the correct error case?
+        Error(Nil) -> []
+      }
+
+      let train =
+        trip.Train(id: trip_id, url: train_url, route:, headsign:, stops:)
+        |> trip.TrainWidget
+      let departing_station =
+        departing_stop
+        |> option.map(map_connecting_stop(
+          _,
+          trip_id,
+          schedule,
+          data,
+          trip.Depart,
+        ))
+        |> option.map(trip.StationWidget(station: _, train_id: trip_id))
+      let arriving_station =
+        arriving_stop
+        |> option.map(map_connecting_stop(
+          _,
+          trip_id,
+          schedule,
+          data,
+          trip.Arrive,
+        ))
+        |> option.map(trip.StationWidget(station: _, train_id: trip_id))
+
+      let departing_row =
+        list.append(prev_row, case departing_station {
+          option.Some(widget) -> [widget]
+          option.None -> []
+        })
+      let acc_rows = case departing_row {
+        [] -> [[train], ..acc_rows]
+        departing_row -> [[train], departing_row, ..acc_rows]
+      }
+      let prev_row = case arriving_station {
+        option.Some(widget) -> [widget]
+        option.None -> []
+      }
+
+      layout(connections, acc_rows, prev_row, schedule, data)
+    }
   }
-
-  trip.Connection(
-    train: trip.Train(id: trip_id, url: train_url, route:, headsign:, stops:),
-    departing_station: departing_stop
-      |> option.map(map_connecting_stop(_, trip_id, schedule, data)),
-    arriving_station: arriving_stop
-      |> option.map(map_connecting_stop(_, trip_id, schedule, data)),
-  )
 }
 
 fn map_connecting_trip(
   stops: List(rt.TrainStopping),
-  arriving_station: option.Option(st.StopId),
+  arriving_station: Option(st.StopId),
   trip_id: rt.TripId,
   schedule: st.Schedule,
 ) -> List(Stop) {
@@ -144,15 +181,14 @@ fn map_connecting_stop(
   trip_id: rt.TripId,
   schedule: st.Schedule,
   data: gtfs_store.Data,
+  description: trip.StationDescription,
 ) -> trip.Station {
   let connecting_train.ConnectingStop(id:, name:, time:) = stop
   let arrivals =
     data
     |> gtfs_store.arrivals(id)
     |> result.unwrap(or: [])
-    |> list.sort(by: fn(a, b) {
-      timestamp.compare(a.1.time, b.1.time) |> order.negate
-    })
+    |> list.sort(by: fn(a, b) { timestamp.compare(a.1.time, b.1.time) })
 
   // Take just `num` trains before and after the current one
   let num = 3
@@ -176,5 +212,11 @@ fn map_connecting_stop(
       // TODO: connecting trains
       [],
     ))
-  trip.Station(id:, name: option.from_result(name), arrivals:, time:)
+  trip.Station(
+    id:,
+    name: option.from_result(name),
+    arrivals:,
+    time:,
+    description:,
+  )
 }
