@@ -89,12 +89,6 @@ fn layout(
         arriving_stop:,
       ) = connection
 
-      let headsign =
-        option.from_result({
-          use shape_id <- result.try(rt.parse_shape_id(trip_id))
-          dict.get(schedule.trips.headsigns, shape_id)
-        })
-
       let stops = case gtfs_store.trip(data, for: trip_id) {
         Ok(#(_, stops)) ->
           map_connecting_trip(
@@ -106,6 +100,18 @@ fn layout(
         // TODO: is this the correct error case?
         Error(Nil) -> []
       }
+
+      // TODO: make this a function?
+      let headsign =
+        option.from_result({
+          use shape_id <- result.try(rt.parse_shape_id(trip_id))
+          dict.get(schedule.trips.headsigns, shape_id)
+        })
+        |> option.lazy_or(fn() {
+          list.last(stops)
+          |> result.map(fn(stop) { stop.name })
+          |> option.from_result
+        })
 
       let train =
         trip.Train(id: trip_id, url: train_url, route:, headsign:, stops:)
