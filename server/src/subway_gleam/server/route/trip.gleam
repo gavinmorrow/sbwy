@@ -82,6 +82,7 @@ fn layout(
     [] -> {
       let rows = case prev_row {
         [] -> acc_rows
+        [widget] -> [[widget, trip.EmptyWidget], ..acc_rows]
         _ -> [prev_row, ..acc_rows]
       }
       trip.Layout(rows: list.reverse(rows))
@@ -151,11 +152,11 @@ fn layout(
         ))
         |> option.map(trip.StationWidget(station: _, train_id: trip_id))
 
-      let departing_row =
-        list.append(prev_row, case departing_station {
-          option.Some(widget) -> [widget]
-          option.None -> []
-        })
+      let departing_row = case prev_row, departing_station {
+        [], option.Some(widget) -> [trip.EmptyWidget, widget]
+        _, option.Some(widget) -> list.append(prev_row, [widget])
+        _, option.None -> prev_row
+      }
       let acc_rows = case departing_row {
         [] -> [[train], ..acc_rows]
         departing_row -> [[train], departing_row, ..acc_rows]

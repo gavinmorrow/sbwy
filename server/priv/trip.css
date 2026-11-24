@@ -9,7 +9,7 @@
 
     & > * {
       /* Split evenly between widgets */
-      flex: auto;
+      flex: 1;
     }
   }
 }

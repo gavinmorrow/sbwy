@@ -1,4 +1,3 @@
-import gleam/bool
 import gleam/dynamic/decode
 import gleam/float
 import gleam/json
@@ -14,9 +13,7 @@ import subway_gleam/gtfs/rt
 import subway_gleam/gtfs/st
 import subway_gleam/shared/component/arrival.{type Arrival}
 import subway_gleam/shared/component/last_updated
-import subway_gleam/shared/component/route_bullet.{
-  type RouteBullet, route_bullet,
-}
+import subway_gleam/shared/component/route_bullet.{type RouteBullet}
 import subway_gleam/shared/component/stop.{type Stop}
 import subway_gleam/shared/util/live_status.{type LiveStatus}
 import subway_gleam/shared/util/time.{type Time}
@@ -70,18 +67,20 @@ fn layout_to_json(layout: Layout) -> json.Json {
 }
 
 pub type Widget {
+  EmptyWidget
   TrainWidget(train: Train)
   StationWidget(station: Station, train_id: rt.TripId)
 }
 
-const widget_default = StationWidget(station_default, train_id: rt.TripId(""))
+const widget_default = EmptyWidget
 
 fn widget_decoder() -> decode.Decoder(Widget) {
   use variant <- decode.field("type", decode.string)
   case variant {
+    "empty_widget" -> EmptyWidget |> decode.success
     "train_widget" -> {
       use train <- decode.field("train", train_decoder())
-      decode.success(TrainWidget(train:))
+      TrainWidget(train:) |> decode.success
     }
     "station_widget" -> {
       use station <- decode.field("station", station_decoder())
@@ -89,7 +88,7 @@ fn widget_decoder() -> decode.Decoder(Widget) {
         "train_id",
         decode.string |> decode.map(rt.TripId),
       )
-      decode.success(StationWidget(station:, train_id:))
+      StationWidget(station:, train_id:) |> decode.success
     }
     _ -> decode.failure(widget_default, "Widget")
   }
@@ -97,6 +96,7 @@ fn widget_decoder() -> decode.Decoder(Widget) {
 
 fn widget_to_json(widget: Widget) -> json.Json {
   case widget {
+    EmptyWidget -> json.object([#("type", json.string("empty_widget"))])
     TrainWidget(train:) ->
       json.object([
         #("type", json.string("train_widget")),
@@ -159,14 +159,6 @@ pub type Station {
     time: Timestamp,
   )
 }
-
-const station_default = Station(
-  id: st.StopId(""),
-  name: option.None,
-  arrivals: [],
-  description: Arrive,
-  time: timestamp.unix_epoch,
-)
 
 fn station_decoder() -> decode.Decoder(Station) {
   use id <- decode.field("id", decode.string |> decode.map(st.StopId))
@@ -253,6 +245,7 @@ fn layout_elem(layout: Layout, current_time: Time) -> Element(msg) {
 
 fn widget_elem(widget: Widget, current_time: Time) -> Element(msg) {
   case widget {
+    EmptyWidget -> html.div([], [])
     TrainWidget(train:) -> train_widget(train, current_time)
     StationWidget(station:, train_id:) ->
       station_widget(station, train_id, current_time)
