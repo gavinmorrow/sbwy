@@ -8,7 +8,8 @@
     gap: 1em;
 
     & > * {
-      flex-grow: 1;
+      /* Split evenly between widgets */
+      flex: auto;
     }
   }
 }
