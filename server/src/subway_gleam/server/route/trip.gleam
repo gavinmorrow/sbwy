@@ -79,7 +79,13 @@ fn layout(
   data: gtfs_store.Data,
 ) -> trip.Layout {
   case connections {
-    [] -> trip.Layout(rows: list.reverse(acc_rows))
+    [] -> {
+      let rows = case prev_row {
+        [] -> acc_rows
+        _ -> [prev_row, ..acc_rows]
+      }
+      trip.Layout(rows: list.reverse(rows))
+    }
     [connection, ..connections] -> {
       let connecting_train.ConnectingTrain(
         trip_id:,
