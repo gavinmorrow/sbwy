@@ -89,33 +89,41 @@ fn layout(
         arriving_stop:,
       ) = connection
 
-      let stops = case gtfs_store.trip(data, for: trip_id) {
-        Ok(#(_, stops)) ->
-          map_connecting_trip(
-            stops,
-            arriving_stop |> option.map(fn(stop) { stop.id }),
-            trip_id,
-            schedule,
-          )
-        // TODO: is this the correct error case?
-        Error(Nil) -> []
-      }
+      let train = {
+        let stops = case gtfs_store.trip(data, for: trip_id) {
+          Ok(#(_, stops)) ->
+            map_connecting_trip(
+              stops,
+              arriving_stop |> option.map(fn(stop) { stop.id }),
+              trip_id,
+              schedule,
+            )
+          // TODO: is this the correct error case?
+          Error(Nil) -> []
+        }
 
-      // TODO: make this a function?
-      let headsign =
-        option.from_result({
-          use shape_id <- result.try(rt.parse_shape_id(trip_id))
-          dict.get(schedule.trips.headsigns, shape_id)
-        })
-        |> option.lazy_or(fn() {
-          list.last(stops)
-          |> result.map(fn(stop) { stop.name })
-          |> option.from_result
-        })
+        // TODO: make this a function?
+        let headsign =
+          option.from_result({
+            use shape_id <- result.try(rt.parse_shape_id(trip_id))
+            dict.get(schedule.trips.headsigns, shape_id)
+          })
+          |> option.lazy_or(fn() {
+            list.last(stops)
+            |> result.map(fn(stop) { stop.name })
+            |> option.from_result
+          })
 
-      let train =
+        // Stop showing stops after the arriving station
+        let stops = case arriving_stop {
+          option.Some(arriving_stop) ->
+            filter_trip_stops(stops, [], arriving_stop)
+          option.None -> stops
+        }
+
         trip.Train(id: trip_id, url: train_url, route:, headsign:, stops:)
         |> trip.TrainWidget
+      }
       let departing_station =
         departing_stop
         |> option.map(map_connecting_stop(
@@ -225,4 +233,20 @@ fn map_connecting_stop(
     time:,
     description:,
   )
+}
+
+fn filter_trip_stops(
+  stops: List(Stop),
+  acc_stops: List(Stop),
+  arriving_stop: connecting_train.ConnectingStop,
+) -> List(Stop) {
+  case stops {
+    [] -> list.reverse(acc_stops)
+    [stop, ..stops] -> {
+      case stop.id == arriving_stop.id {
+        True -> list.reverse([stop, ..acc_stops])
+        False -> filter_trip_stops(stops, [stop, ..acc_stops], arriving_stop)
+      }
+    }
+  }
 }
