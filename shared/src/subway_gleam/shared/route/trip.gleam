@@ -290,12 +290,7 @@ fn train_widget(train: Train, current_time: Time) -> Element(msg) {
     ]),
     keyed.ol(
       [attribute.class("stops-list")],
-      list.filter_map(train.stops, stop.li(
-        _,
-        // TODO: should it be none?
-        option.None,
-        current_time,
-      )),
+      list.filter_map(train.stops, stop.li(_, current_time)),
     ),
   ])
 }

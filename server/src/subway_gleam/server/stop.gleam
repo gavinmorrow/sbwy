@@ -78,5 +78,6 @@ pub fn li(
     transfers:,
     time:,
     dimmed: before_connection,
+    highlighted: False,
   )
 }

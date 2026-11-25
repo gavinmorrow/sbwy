@@ -21,7 +21,7 @@ import subway_gleam/server/stop
 import subway_gleam/server/time_zone
 import subway_gleam/shared/component/connecting_train
 import subway_gleam/shared/component/route_bullet
-import subway_gleam/shared/component/stop.{type Stop} as _
+import subway_gleam/shared/component/stop.{type Stop, Stop} as _
 import subway_gleam/shared/route/train
 import subway_gleam/shared/util/live_status
 import subway_gleam/shared/util/time
@@ -105,7 +105,16 @@ pub fn model(
     }
     |> result.unwrap(or: "")
 
-  let stops = stop_lis(stops, state, trip_id, connecting_trains)
+  let stops =
+    stop_lis(stops, state, trip_id, connecting_trains)
+    |> list.map(fn(stop) {
+      // Add highlight to correct stop
+      let highlighted = case highlighted_stop {
+        option.Some(id) if stop.id == id -> True
+        _ -> False
+      }
+      Stop(..stop, highlighted:)
+    })
 
   let cur_time = time_zone.now(state.tz_db)
   let last_updated =
@@ -122,7 +131,6 @@ pub fn model(
     route:,
     headsign:,
     stops:,
-    highlighted_stop:,
     connecting_trains:,
     event_source: live_status.Unavailable,
     cur_time: cur_time,

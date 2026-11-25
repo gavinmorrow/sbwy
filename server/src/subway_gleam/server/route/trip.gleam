@@ -19,7 +19,7 @@ import subway_gleam/server/state
 import subway_gleam/server/state/gtfs_store
 import subway_gleam/server/time_zone
 import subway_gleam/shared/component/connecting_train
-import subway_gleam/shared/component/stop.{type Stop} as _
+import subway_gleam/shared/component/stop.{type Stop, Stop} as _
 import subway_gleam/shared/route/trip.{type Model, Model}
 import subway_gleam/shared/util/live_status
 import subway_gleam/shared/util/time
@@ -130,7 +130,7 @@ fn train_widget(
     trip_id:,
     train_url:,
     route:,
-    departing_stop: _,
+    departing_stop:,
     arriving_stop:,
   ) = connection
 
@@ -138,6 +138,7 @@ fn train_widget(
     Ok(#(_, stops)) ->
       map_connecting_trip(
         stops,
+        departing_stop |> option.map(fn(stop) { stop.id }),
         arriving_stop |> option.map(fn(stop) { stop.id }),
         trip_id,
         schedule,
@@ -170,6 +171,7 @@ fn train_widget(
 
 fn map_connecting_trip(
   stops: List(rt.TrainStopping),
+  departing_station: Option(st.StopId),
   arriving_station: Option(st.StopId),
   trip_id: rt.TripId,
   schedule: st.Schedule,
@@ -181,16 +183,26 @@ fn map_connecting_trip(
     })
 
   list.filter_map(stops, fn(stop) {
-    result.map(schedule.stations |> dict.get(stop.stop_id), stop.li(
-      _,
-      stop.time,
-      trip_id,
-      schedule,
-      // TODO: connecting trains
-      [],
-      // TODO: before connection
-      False,
-    ))
+    result.map(schedule.stations |> dict.get(stop.stop_id), fn(station) {
+      let highlighted = case departing_station, arriving_station {
+        option.Some(id), _ if id == stop.stop_id -> True
+        _, option.Some(id) if id == stop.stop_id -> True
+        _, _ -> False
+      }
+      Stop(
+        ..stop.li(
+          station,
+          stop.time,
+          trip_id,
+          schedule,
+          // TODO: connecting trains
+          [],
+          // TODO: before connection
+          False,
+        ),
+        highlighted:,
+      )
+    })
   })
 }
 
