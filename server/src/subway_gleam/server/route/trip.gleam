@@ -176,12 +176,6 @@ fn map_connecting_trip(
   trip_id: rt.TripId,
   schedule: st.Schedule,
 ) -> List(Stop) {
-  // Take all stops before the arriving station
-  let #(stops, _) =
-    list.split_while(stops, fn(stop) {
-      option.Some(stop.stop_id) != arriving_station
-    })
-
   list.filter_map(stops, fn(stop) {
     result.map(schedule.stations |> dict.get(stop.stop_id), fn(station) {
       let highlighted = case departing_station, arriving_station {
