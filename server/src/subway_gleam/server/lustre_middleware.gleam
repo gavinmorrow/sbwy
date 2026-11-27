@@ -47,6 +47,10 @@ fn to_html(lustre_res: LustreRes(msg)) -> element.Element(msg) {
         attribute.name("viewport"),
         attribute.content("width=device-width, initial-scale=1.0"),
       ]),
+      html.meta([
+        attribute.name("robots"),
+        attribute.content("noindex, nofollow"),
+      ]),
       html.link([
         attribute.rel("stylesheet"),
         attribute.href("/static/style.css"),

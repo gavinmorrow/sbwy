@@ -225,6 +225,8 @@ fn handler(state: state.Ref, req: wisp.Request) -> wisp.Response {
     [] -> route.index(req)
     ["health"] -> route.health(req)
     ["favicon.ico"] -> wisp.redirect(to: "/static/icons/192.png")
+    // TODO: will this be accepted?
+    ["robots.txt"] -> wisp.redirect(to: "/static/robots.txt")
     ["map"] -> route.map(req)
     // TODO: change url to stations? Consider redirects, and getting rid of bots.
     ["stops"] ->
