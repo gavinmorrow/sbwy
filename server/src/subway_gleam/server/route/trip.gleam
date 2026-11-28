@@ -233,9 +233,35 @@ fn station_widget(stops: List(#(trip.Station, List(Arrival)))) -> trip.Widget {
   let arrivals =
     arrivals
     |> list.flatten
-    |> list.sort(by: fn(a, b) { timestamp.compare(a.time, b.time) })
+    |> deduplicate_and_sort_arrivals
 
   trip.StationsWidget(stations:, arrivals:)
+}
+
+fn deduplicate_and_sort_arrivals(arrivals: List(Arrival)) -> List(Arrival) {
+  arrivals
+  |> list.sort(by: fn(a, b) { timestamp.compare(a.time, b.time) })
+  |> deduplicate_arrivals_loop([])
+}
+
+fn deduplicate_arrivals_loop(
+  arrivals: List(Arrival),
+  acc: List(Arrival),
+) -> List(Arrival) {
+  case arrivals {
+    [] -> list.reverse(acc)
+    [arrival, ..arrivals] -> {
+      case acc {
+        [] -> deduplicate_arrivals_loop(arrivals, [arrival])
+        [prev_arrival, ..acc] if prev_arrival.train_id == arrival.train_id -> {
+          let highlighted = prev_arrival.highlighted || arrival.highlighted
+          let arrival = Arrival(..arrival, highlighted:)
+          deduplicate_arrivals_loop(arrivals, [arrival, ..acc])
+        }
+        _ -> deduplicate_arrivals_loop(arrivals, [arrival, ..acc])
+      }
+    }
+  }
 }
 
 fn map_connecting_stop(
