@@ -153,7 +153,6 @@ pub type Station {
     id: st.StopId,
     name: Option(String),
     description: StationDescription,
-    selected_train: Option(rt.TripId),
     time: Timestamp,
   )
 }
@@ -162,30 +161,19 @@ fn station_decoder() -> decode.Decoder(Station) {
   use id <- decode.field("id", decode.string |> decode.map(st.StopId))
   use name <- decode.field("name", decode.optional(decode.string))
   use description <- decode.field("description", station_description_decoder())
-  use selected_train <- decode.field(
-    "selected_train",
-    decode.optional(decode.string |> decode.map(rt.TripId)),
-  )
   use time <- decode.field(
     "time",
     decode.int |> decode.map(timestamp.from_unix_seconds),
   )
-  Station(id:, name:, description:, selected_train:, time:) |> decode.success
+  Station(id:, name:, description:, time:) |> decode.success
 }
 
 fn station_to_json(stop: Station) -> json.Json {
-  let Station(id: st.StopId(id), name:, description:, selected_train:, time:) =
-    stop
+  let Station(id: st.StopId(id), name:, description:, time:) = stop
   json.object([
     #("id", json.string(id)),
     #("name", json.nullable(name, json.string)),
     #("description", station_description_to_json(description)),
-    #(
-      "selected_train",
-      json.nullable(selected_train, fn(trip_id) {
-        json.string(trip_id |> rt.trip_id_to_string)
-      }),
-    ),
     #("time", json.int(timestamp.to_unix_seconds(time) |> float.round)),
   ])
 }
@@ -266,8 +254,7 @@ fn station_widget(
 ) -> Element(msg) {
   let stations_summary =
     list.map(stations, fn(station) {
-      let Station(id: _, name:, description:, selected_train:, time: _) =
-        station
+      let Station(id: _, name:, description:, time: _) = station
       html.text(
         case description {
           Arrive -> "Arriving"

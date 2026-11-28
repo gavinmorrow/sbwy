@@ -266,13 +266,7 @@ fn map_connecting_stop(
   let arrivals = list.append(before, after)
 
   let station =
-    trip.Station(
-      id:,
-      name: option.from_result(name),
-      time:,
-      selected_train: option.Some(trip_id),
-      description:,
-    )
+    trip.Station(id:, name: option.from_result(name), time:, description:)
   let arrivals =
     arrivals
     |> list.map(fn(arrival) {
