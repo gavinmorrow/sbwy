@@ -255,18 +255,20 @@ fn station_widget(
   let stations_summary =
     list.map(stations, fn(station) {
       let Station(id: _, name:, description:, time: _) = station
-      html.text(
-        case description {
-          Arrive -> "Arriving"
-          Depart -> "Departing"
-        }
-        <> ": "
-        <> name |> option.unwrap(or: "unknown station"),
-        // TODO: show time
-      )
+      html.span([], [
+        html.text(
+          case description {
+            Arrive -> "Arriving"
+            Depart -> "Departing"
+          }
+          <> ": "
+          <> name |> option.unwrap(or: "unknown station"),
+          // TODO: show time
+        ),
+      ])
     })
   html.details([attribute.open(True)], [
-    html.summary([], stations_summary),
+    html.summary([], stations_summary |> list.intersperse(html.br([]))),
     keyed.ol(
       [attribute.class("arrival-list")],
       list.filter_map(arrivals, arrival.li(_, at: current_time)),
