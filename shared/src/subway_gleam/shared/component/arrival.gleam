@@ -25,6 +25,7 @@ pub type Arrival {
     headsign: Result(String, Nil),
     time: timestamp.Timestamp,
     dimmed: Bool,
+    highlighted: Bool,
   )
 }
 
@@ -41,6 +42,7 @@ pub fn decoder() -> decode.Decoder(Arrival) {
   )
   use time <- decode.field("time", timestamp_json.decoder())
   use dimmed <- decode.field("dimmed", decode.bool)
+  use highlighted <- decode.field("highlighted", decode.bool)
 
   decode.success(Arrival(
     train_id:,
@@ -49,12 +51,20 @@ pub fn decoder() -> decode.Decoder(Arrival) {
     headsign:,
     time:,
     dimmed:,
+    highlighted:,
   ))
 }
 
 pub fn to_json(arrival: Arrival) -> json.Json {
-  let Arrival(train_id:, train_url:, route:, headsign:, time:, dimmed:) =
-    arrival
+  let Arrival(
+    train_id:,
+    train_url:,
+    route:,
+    headsign:,
+    time:,
+    dimmed:,
+    highlighted:,
+  ) = arrival
 
   json.object([
     #("train_id", json.string(rt.trip_id_to_string(train_id))),
@@ -63,16 +73,23 @@ pub fn to_json(arrival: Arrival) -> json.Json {
     #("headsign", json.nullable(option.from_result(headsign), of: json.string)),
     #("time", timestamp_json.to_json(time)),
     #("dimmed", json.bool(dimmed)),
+    #("highlighted", json.bool(highlighted)),
   ])
 }
 
 pub fn li(
   for arrival: Arrival,
-  highlighting highlighted_train: option.Option(rt.TripId),
   at cur_time: Time,
 ) -> Result(#(String, Element(msg)), Nil) {
-  let Arrival(train_id:, train_url:, route:, headsign:, time:, dimmed:) =
-    arrival
+  let Arrival(
+    train_id:,
+    train_url:,
+    route:,
+    headsign:,
+    time:,
+    dimmed:,
+    highlighted:,
+  ) = arrival
 
   // Filter to not show departed trains
   let dt = time |> util.min_from(cur_time.timestamp)
@@ -83,17 +100,15 @@ pub fn li(
       html.span([attribute.class("headsign")], [html.text(headsign)])
     })
 
-  let is_highlighted = option.Some(train_id) == highlighted_train
-
   #(
-    rt.trip_id_to_string(arrival.train_id),
+    rt.trip_id_to_string(train_id),
     html.li([], [
       html.a(
         [
           attribute.href(train_url),
           attribute.classes([
-            #("highlight", is_highlighted),
             #("dimmed", dimmed),
+            #("highlight", highlighted),
           ]),
         ],
         [

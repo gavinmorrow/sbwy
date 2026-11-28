@@ -1,14 +1,12 @@
 import gleam/dynamic/decode
 import gleam/json
 import gleam/list
-import gleam/option
 import lustre/attribute
 import lustre/element.{type Element}
 import lustre/element/html
 import lustre/element/keyed
 import lustre/event
 
-import subway_gleam/gtfs/rt
 import subway_gleam/gtfs/st
 import subway_gleam/shared/component/arrival.{type Arrival}
 import subway_gleam/shared/component/connecting_train.{type ConnectingTrain}
@@ -33,7 +31,6 @@ pub type Model {
     downtown: List(Arrival),
     north_direction_label: String,
     south_direction_label: String,
-    highlighted_train: option.Option(rt.TripId),
     /// The train(s) that the user is transferring from. The head of the list is
     /// the oldest train, and the tail the latest.
     connecting_trains: List(ConnectingTrain),
@@ -56,7 +53,6 @@ pub fn view(model: Model, toggle_fav_btn_pressed_msg: msg) -> Element(msg) {
     downtown:,
     north_direction_label:,
     south_direction_label:,
-    highlighted_train:,
     connecting_trains:,
     event_source:,
     cur_time:,
@@ -80,18 +76,8 @@ pub fn view(model: Model, toggle_fav_btn_pressed_msg: msg) -> Element(msg) {
       )
     })
 
-  let uptown =
-    list.filter_map(uptown, arrival.li(
-      for: _,
-      highlighting: highlighted_train,
-      at: cur_time,
-    ))
-  let downtown =
-    list.filter_map(downtown, arrival.li(
-      for: _,
-      highlighting: highlighted_train,
-      at: cur_time,
-    ))
+  let uptown = list.filter_map(uptown, arrival.li(for: _, at: cur_time))
+  let downtown = list.filter_map(downtown, arrival.li(for: _, at: cur_time))
 
   let live_status = case event_source {
     live_status.Connecting(_) -> element.text("Conecting...")
@@ -154,10 +140,6 @@ pub fn model_decoder() -> decode.Decoder(Model) {
     decode.list(route_bullet.decoder()),
   )
   use alert_summary <- decode.field("alert_summary", decode.string)
-  use highlighted_train <- decode.field(
-    "highlighted_train",
-    decode.optional(decode.string |> decode.map(rt.TripId)),
-  )
   use connecting_trains <- decode.field(
     "connecting_trains",
     decode.list(of: connecting_train.decoder()),
@@ -185,7 +167,6 @@ pub fn model_decoder() -> decode.Decoder(Model) {
     downtown:,
     north_direction_label:,
     south_direction_label:,
-    highlighted_train:,
     connecting_trains:,
     event_source: live_status.Unavailable,
     cur_time:,
@@ -205,7 +186,6 @@ pub fn model_to_json(model: Model) -> json.Json {
     downtown:,
     north_direction_label:,
     south_direction_label:,
-    highlighted_train:,
     connecting_trains:,
     // Can't encode an EventSource
     event_source: _,
@@ -223,12 +203,6 @@ pub fn model_to_json(model: Model) -> json.Json {
     #("transfers", json.array(transfers, transfer_to_json)),
     #("alerted_routes", json.array(alerted_routes, route_bullet.to_json)),
     #("alert_summary", json.string(alert_summary)),
-    #(
-      "highlighted_train",
-      json.nullable(from: highlighted_train, of: fn(id) {
-        json.string(rt.trip_id_to_string(id))
-      }),
-    ),
     #(
       "connecting_trains",
       json.array(connecting_trains, of: connecting_train.to_json),

@@ -36,6 +36,7 @@ pub fn arrivals_are_in_correct_format_test() -> Nil {
   )
 }
 
+// TODO: is this test still useful??
 pub fn highlighted_train_is_highlighted_test() -> Nil {
   let highlighted =
     Arrival(
@@ -45,6 +46,7 @@ pub fn highlighted_train_is_highlighted_test() -> Nil {
       headsign: Error(Nil),
       time: timestamp.add(unix_epoch().timestamp, duration.minutes(2)),
       dimmed: False,
+      highlighted: True,
     )
 
   let app =
@@ -60,7 +62,6 @@ pub fn highlighted_train_is_highlighted_test() -> Nil {
           arrival(in: duration.minutes(2)),
           arrival(in: duration.hours(1)),
         ],
-        highlighted_train: option.Some(highlighted.train_id),
       ),
     )
 
@@ -151,7 +152,6 @@ fn default_model() -> Model {
     downtown: [],
     north_direction_label: "Uptown",
     south_direction_label: "Downtown",
-    highlighted_train: option.None,
     connecting_trains: [],
     event_source: live_status.Unavailable,
     cur_time: unix_epoch(),
@@ -178,6 +178,7 @@ fn arrival(in time: duration.Duration) -> Arrival {
     headsign: Error(Nil),
     time: timestamp.add(unix_epoch().timestamp, time),
     dimmed: False,
+    highlighted: False,
   )
 }
 

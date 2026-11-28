@@ -225,7 +225,7 @@ fn stop_widget(
 ) -> Option(trip.Widget) {
   departing_stop
   |> option.map(map_connecting_stop(_, trip_id, schedule, data, direction))
-  |> option.map(trip.StationWidget(station: _, train_id: trip_id))
+  |> option.map(trip.StationWidget(station: _))
 }
 
 fn map_connecting_stop(

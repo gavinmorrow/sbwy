@@ -110,5 +110,13 @@ pub fn arrival(
     _ -> False
   }
 
-  Arrival(train_id: trip.id, train_url:, route:, headsign:, time:, dimmed:)
+  Arrival(
+    train_id: trip.id,
+    train_url:,
+    route:,
+    headsign:,
+    time:,
+    dimmed:,
+    highlighted: False,
+  )
 }

@@ -69,7 +69,7 @@ fn layout_to_json(layout: Layout) -> json.Json {
 pub type Widget {
   EmptyWidget
   TrainWidget(train: Train)
-  StationWidget(station: Station, train_id: rt.TripId)
+  StationWidget(station: Station)
 }
 
 const widget_default = EmptyWidget
@@ -84,11 +84,7 @@ fn widget_decoder() -> decode.Decoder(Widget) {
     }
     "station_widget" -> {
       use station <- decode.field("station", station_decoder())
-      use train_id <- decode.field(
-        "train_id",
-        decode.string |> decode.map(rt.TripId),
-      )
-      StationWidget(station:, train_id:) |> decode.success
+      StationWidget(station:) |> decode.success
     }
     _ -> decode.failure(widget_default, "Widget")
   }
@@ -102,11 +98,10 @@ fn widget_to_json(widget: Widget) -> json.Json {
         #("type", json.string("train_widget")),
         #("train", train_to_json(train)),
       ])
-    StationWidget(station:, train_id:) ->
+    StationWidget(station:) ->
       json.object([
         #("type", json.string("station_widget")),
         #("station", station_to_json(station)),
-        #("train_id", json.string(rt.trip_id_to_string(train_id))),
       ])
   }
 }
@@ -239,16 +234,11 @@ fn widget_elem(widget: Widget, current_time: Time) -> Element(msg) {
   case widget {
     EmptyWidget -> html.div([], [])
     TrainWidget(train:) -> train_widget(train, current_time)
-    StationWidget(station:, train_id:) ->
-      station_widget(station, train_id, current_time)
+    StationWidget(station:) -> station_widget(station, current_time)
   }
 }
 
-fn station_widget(
-  station: Station,
-  train_id: rt.TripId,
-  current_time: Time,
-) -> Element(msg) {
+fn station_widget(station: Station, current_time: Time) -> Element(msg) {
   let Station(id:, name:, arrivals:, description:, time:) = station
   html.details([attribute.open(True)], [
     html.summary([], [
@@ -263,11 +253,7 @@ fn station_widget(
     ]),
     keyed.ol(
       [attribute.class("arrival-list")],
-      list.filter_map(arrivals, arrival.li(
-        _,
-        highlighting: option.Some(train_id),
-        at: current_time,
-      )),
+      list.filter_map(arrivals, arrival.li(_, at: current_time)),
     ),
   ])
 }

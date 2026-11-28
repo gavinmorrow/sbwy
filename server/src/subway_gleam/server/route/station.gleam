@@ -1,7 +1,7 @@
 import gleam/dict
 import gleam/int
 import gleam/list
-import gleam/option
+import gleam/option.{type Option}
 import gleam/order
 import gleam/pair
 import gleam/result
@@ -24,7 +24,7 @@ import subway_gleam/server/lustre_middleware.{Document, try_lustre_res}
 import subway_gleam/server/state
 import subway_gleam/server/state/gtfs_store
 import subway_gleam/server/time_zone
-import subway_gleam/shared/component/arrival.{type Arrival} as _
+import subway_gleam/shared/component/arrival.{type Arrival, Arrival} as _
 import subway_gleam/shared/component/connecting_train.{type ConnectingTrain}
 import subway_gleam/shared/component/route_bullet
 import subway_gleam/shared/route/station
@@ -65,7 +65,7 @@ pub fn station(
 pub fn model(
   state: state.State,
   stop_id: String,
-  query: option.Option(String),
+  query: Option(String),
 ) -> Result(station.Model, Error) {
   use <- log.time("model")
 
@@ -103,7 +103,13 @@ pub fn model(
 
   let #(alerted_routes, alert_summary) = alerts(data, stop_id, state.schedule)
   let #(uptown, downtown) =
-    arrivals(data, stop_id, state.schedule, connecting_trains)
+    arrivals(
+      data,
+      stop_id,
+      state.schedule,
+      highlighted_train,
+      connecting_trains,
+    )
 
   let cur_time = time_zone.now(state.tz_db)
   let last_updated =
@@ -126,7 +132,6 @@ pub fn model(
     downtown:,
     north_direction_label: station.north_direction_label,
     south_direction_label: station.south_direction_label,
-    highlighted_train:,
     connecting_trains:,
     event_source: live_status.Unavailable,
     cur_time:,
@@ -214,6 +219,7 @@ fn arrivals(
   data: gtfs_store.Data,
   stop_id: st.StopId,
   schedule: st.Schedule,
+  highlighted_train: Option(rt.TripId),
   connecting_trains: List(ConnectingTrain),
 ) -> #(List(Arrival), List(Arrival)) {
   gtfs_store.arrivals(data, for: stop_id)
@@ -222,13 +228,17 @@ fn arrivals(
     timestamp.compare(a.1.time, b.1.time) |> order.negate
   })
   |> list.fold(from: #([], []), with: fn(acc, update) {
+    let #(rt.Trip(id: trip_id, ..), _) = update
     let #(uptown_acc, downtown_acc) = acc
     let li =
-      arrival.arrival(
-        update,
-        schedule,
-        gtfs_store.final_stop(data, for: _),
-        connecting_trains,
+      Arrival(
+        ..arrival.arrival(
+          update,
+          schedule,
+          gtfs_store.final_stop(data, for: _),
+          connecting_trains,
+        ),
+        highlighted: option.Some(trip_id) == highlighted_train,
       )
     case update.1.direction {
       st.North -> #([li, ..uptown_acc], downtown_acc)
