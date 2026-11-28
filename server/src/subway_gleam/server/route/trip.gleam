@@ -18,7 +18,7 @@ import subway_gleam/server/lustre_middleware.{Document, try_lustre_res}
 import subway_gleam/server/state
 import subway_gleam/server/state/gtfs_store
 import subway_gleam/server/time_zone
-import subway_gleam/shared/component/arrival.{type Arrival} as _
+import subway_gleam/shared/component/arrival.{type Arrival, Arrival} as _
 import subway_gleam/shared/component/connecting_train
 import subway_gleam/shared/component/stop.{type Stop, Stop} as _
 import subway_gleam/shared/route/trip.{type Model, Model}
@@ -275,12 +275,18 @@ fn map_connecting_stop(
     )
   let arrivals =
     arrivals
-    |> list.map(arrival.arrival(
-      _,
-      schedule,
-      gtfs_store.final_stop(data, _),
-      // TODO: connecting trains
-      [],
-    ))
+    |> list.map(fn(arrival) {
+      let #(trip, _) = arrival
+      Arrival(
+        ..arrival.arrival(
+          arrival,
+          schedule,
+          gtfs_store.final_stop(data, _),
+          // TODO: connecting trains
+          [],
+        ),
+        highlighted: trip_id == trip.id,
+      )
+    })
   #(station, arrivals)
 }
