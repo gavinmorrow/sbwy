@@ -69,7 +69,11 @@ fn layout_to_json(layout: Layout) -> json.Json {
 pub type Widget {
   EmptyWidget
   TrainWidget(train: Train)
-  StationWidget(station: Station)
+  StationsWidget(
+    stations: List(Station),
+    /// Arrivals at any of the stations that are close in time to the transfer
+    arrivals: List(Arrival),
+  )
 }
 
 const widget_default = EmptyWidget
@@ -83,8 +87,15 @@ fn widget_decoder() -> decode.Decoder(Widget) {
       TrainWidget(train:) |> decode.success
     }
     "station_widget" -> {
-      use station <- decode.field("station", station_decoder())
-      StationWidget(station:) |> decode.success
+      use stations <- decode.field(
+        "stations",
+        decode.list(of: station_decoder()),
+      )
+      use arrivals <- decode.field(
+        "arrivals",
+        decode.list(of: arrival.decoder()),
+      )
+      StationsWidget(stations:, arrivals:) |> decode.success
     }
     _ -> decode.failure(widget_default, "Widget")
   }
@@ -98,10 +109,11 @@ fn widget_to_json(widget: Widget) -> json.Json {
         #("type", json.string("train_widget")),
         #("train", train_to_json(train)),
       ])
-    StationWidget(station:) ->
+    StationsWidget(stations:, arrivals:) ->
       json.object([
         #("type", json.string("station_widget")),
-        #("station", station_to_json(station)),
+        #("stations", json.array(stations, of: station_to_json)),
+        #("arrivals", json.array(arrivals, of: arrival.to_json)),
       ])
   }
 }
@@ -140,9 +152,8 @@ pub type Station {
   Station(
     id: st.StopId,
     name: Option(String),
-    /// Arrivals that are close in time to the transfer
-    arrivals: List(Arrival),
     description: StationDescription,
+    selected_train: Option(rt.TripId),
     time: Timestamp,
   )
 }
@@ -150,22 +161,31 @@ pub type Station {
 fn station_decoder() -> decode.Decoder(Station) {
   use id <- decode.field("id", decode.string |> decode.map(st.StopId))
   use name <- decode.field("name", decode.optional(decode.string))
-  use arrivals <- decode.field("arrivals", decode.list(of: arrival.decoder()))
   use description <- decode.field("description", station_description_decoder())
+  use selected_train <- decode.field(
+    "selected_train",
+    decode.optional(decode.string |> decode.map(rt.TripId)),
+  )
   use time <- decode.field(
     "time",
     decode.int |> decode.map(timestamp.from_unix_seconds),
   )
-  Station(id:, name:, arrivals:, description:, time:) |> decode.success
+  Station(id:, name:, description:, selected_train:, time:) |> decode.success
 }
 
 fn station_to_json(stop: Station) -> json.Json {
-  let Station(id: st.StopId(id), name:, arrivals:, description:, time:) = stop
+  let Station(id: st.StopId(id), name:, description:, selected_train:, time:) =
+    stop
   json.object([
     #("id", json.string(id)),
     #("name", json.nullable(name, json.string)),
-    #("arrivals", json.array(arrivals, of: arrival.to_json)),
     #("description", station_description_to_json(description)),
+    #(
+      "selected_train",
+      json.nullable(selected_train, fn(trip_id) {
+        json.string(trip_id |> rt.trip_id_to_string)
+      }),
+    ),
     #("time", json.int(timestamp.to_unix_seconds(time) |> float.round)),
   ])
 }
@@ -234,14 +254,20 @@ fn widget_elem(widget: Widget, current_time: Time) -> Element(msg) {
   case widget {
     EmptyWidget -> html.div([], [])
     TrainWidget(train:) -> train_widget(train, current_time)
-    StationWidget(station:) -> station_widget(station, current_time)
+    StationsWidget(stations:, arrivals:) ->
+      station_widget(stations, arrivals, current_time)
   }
 }
 
-fn station_widget(station: Station, current_time: Time) -> Element(msg) {
-  let Station(id:, name:, arrivals:, description:, time:) = station
-  html.details([attribute.open(True)], [
-    html.summary([], [
+fn station_widget(
+  stations: List(Station),
+  arrivals: List(Arrival),
+  current_time: Time,
+) -> Element(msg) {
+  let stations_summary =
+    list.map(stations, fn(station) {
+      let Station(id: _, name:, description:, selected_train:, time: _) =
+        station
       html.text(
         case description {
           Arrive -> "Arriving"
@@ -249,8 +275,11 @@ fn station_widget(station: Station, current_time: Time) -> Element(msg) {
         }
         <> ": "
         <> name |> option.unwrap(or: "unknown station"),
-      ),
-    ]),
+        // TODO: show time
+      )
+    })
+  html.details([attribute.open(True)], [
+    html.summary([], stations_summary),
     keyed.ol(
       [attribute.class("arrival-list")],
       list.filter_map(arrivals, arrival.li(_, at: current_time)),

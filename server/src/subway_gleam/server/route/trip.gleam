@@ -18,6 +18,7 @@ import subway_gleam/server/lustre_middleware.{Document, try_lustre_res}
 import subway_gleam/server/state
 import subway_gleam/server/state/gtfs_store
 import subway_gleam/server/time_zone
+import subway_gleam/shared/component/arrival.{type Arrival} as _
 import subway_gleam/shared/component/connecting_train
 import subway_gleam/shared/component/stop.{type Stop, Stop} as _
 import subway_gleam/shared/route/trip.{type Model, Model}
@@ -74,16 +75,15 @@ pub fn model(state: state.State, trip_str: String) -> Result(Model, Nil) {
 fn layout(
   connections: List(connecting_train.ConnectingTrain),
   acc_rows: List(List(trip.Widget)),
-  prev_row: List(trip.Widget),
+  acc_stations: List(#(trip.Station, List(Arrival))),
   schedule: st.Schedule,
   data: gtfs_store.Data,
 ) -> trip.Layout {
   case connections {
     [] -> {
-      let rows = case prev_row {
+      let rows = case acc_stations {
         [] -> acc_rows
-        [widget] -> [[widget, trip.EmptyWidget], ..acc_rows]
-        _ -> [prev_row, ..acc_rows]
+        stops -> [[station_widget(stops)], ..acc_rows]
       }
       trip.Layout(rows: list.reverse(rows))
     }
@@ -98,25 +98,37 @@ fn layout(
 
       let train = train_widget(connection, data, schedule)
       let departing_station =
-        stop_widget(departing_stop, trip.Depart, trip_id, schedule, data)
+        option.map(departing_stop, map_connecting_stop(
+          _,
+          trip_id,
+          schedule,
+          data,
+          trip.Depart,
+        ))
       let arriving_station =
-        stop_widget(arriving_stop, trip.Arrive, trip_id, schedule, data)
+        option.map(arriving_stop, map_connecting_stop(
+          _,
+          trip_id,
+          schedule,
+          data,
+          trip.Arrive,
+        ))
 
-      let departing_row = case prev_row, departing_station {
-        [], option.Some(widget) -> [trip.EmptyWidget, widget]
-        _, option.Some(widget) -> list.append(prev_row, [widget])
-        _, option.None -> prev_row
+      let acc_stops = case acc_stations, departing_station {
+        [], option.Some(stops) -> [stops]
+        _, option.Some(widget) -> list.append(acc_stations, [widget])
+        _, option.None -> acc_stations
       }
-      let acc_rows = case departing_row {
+      let acc_rows = case acc_stops {
         [] -> [[train], ..acc_rows]
-        departing_row -> [[train], departing_row, ..acc_rows]
+        _ -> [[train], [station_widget(acc_stops)], ..acc_rows]
       }
-      let prev_row = case arriving_station {
+      let acc_stations = case arriving_station {
         option.Some(widget) -> [widget]
         option.None -> []
       }
 
-      layout(connections, acc_rows, prev_row, schedule, data)
+      layout(connections, acc_rows, acc_stations, schedule, data)
     }
   }
 }
@@ -216,16 +228,14 @@ fn filter_trip_stops(
   }
 }
 
-fn stop_widget(
-  departing_stop: Option(connecting_train.ConnectingStop),
-  direction: trip.StationDescription,
-  trip_id: rt.TripId,
-  schedule: st.Schedule,
-  data: gtfs_store.Data,
-) -> Option(trip.Widget) {
-  departing_stop
-  |> option.map(map_connecting_stop(_, trip_id, schedule, data, direction))
-  |> option.map(trip.StationWidget(station: _))
+fn station_widget(stops: List(#(trip.Station, List(Arrival)))) -> trip.Widget {
+  let #(stations, arrivals) = list.unzip(stops)
+  let arrivals =
+    arrivals
+    |> list.flatten
+    |> list.sort(by: fn(a, b) { timestamp.compare(a.time, b.time) })
+
+  trip.StationsWidget(stations:, arrivals:)
 }
 
 fn map_connecting_stop(
@@ -234,7 +244,7 @@ fn map_connecting_stop(
   schedule: st.Schedule,
   data: gtfs_store.Data,
   description: trip.StationDescription,
-) -> trip.Station {
+) -> #(trip.Station, List(Arrival)) {
   let connecting_train.ConnectingStop(id:, name:, time:) = stop
   let arrivals =
     data
@@ -255,6 +265,14 @@ fn map_connecting_stop(
   let #(after, _) = list.split(after, at: num + 1)
   let arrivals = list.append(before, after)
 
+  let station =
+    trip.Station(
+      id:,
+      name: option.from_result(name),
+      time:,
+      selected_train: option.Some(trip_id),
+      description:,
+    )
   let arrivals =
     arrivals
     |> list.map(arrival.arrival(
@@ -264,11 +282,5 @@ fn map_connecting_stop(
       // TODO: connecting trains
       [],
     ))
-  trip.Station(
-    id:,
-    name: option.from_result(name),
-    arrivals:,
-    time:,
-    description:,
-  )
+  #(station, arrivals)
 }
