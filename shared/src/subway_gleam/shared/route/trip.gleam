@@ -111,14 +111,6 @@ fn widget_to_json(widget: Widget) -> json.Json {
   }
 }
 
-pub type Connection {
-  Connection(
-    train: Train,
-    departing_station: Option(Station),
-    arriving_station: Option(Station),
-  )
-}
-
 pub type Train {
   Train(
     id: rt.TripId,
