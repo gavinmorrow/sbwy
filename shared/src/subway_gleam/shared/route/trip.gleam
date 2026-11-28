@@ -176,8 +176,8 @@ fn station_to_json(stop: Station) -> json.Json {
 }
 
 pub type StationDescription {
-  Depart
   Arrive
+  Depart
 }
 
 fn station_description_decoder() -> decode.Decoder(StationDescription) {
