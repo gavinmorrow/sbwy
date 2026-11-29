@@ -2,10 +2,12 @@ import gleam/dict
 import gleam/list
 import gleam/option.{type Option}
 import gleam/result
+import gleam/set
 import gleam/time/timestamp
 import lustre/attribute
 import lustre/element/html
 import subway_gleam/server/stop
+import subway_gleam/shared/component/route_bullet
 import wisp
 
 import subway_gleam/gtfs/rt
@@ -292,7 +294,23 @@ fn map_connecting_stop(
   let arrivals = list.append(before, after)
 
   let station =
-    trip.Station(id:, name: option.from_result(name), time:, description:)
+    trip.Station(
+      id:,
+      name: option.from_result(name),
+      time:,
+      routes: schedule.stations
+        |> dict.get(stop.id)
+        |> result.map(fn(station) {
+          // TODO: extract this function?
+          station.daytime_routes
+          |> set.to_list
+          |> list.map(st.route_data(for: _, in: schedule))
+          |> list.sort(by: st.route_compare)
+          |> list.map(route_bullet.from_route_data)
+        })
+        |> result.unwrap(or: []),
+      description:,
+    )
   let arrivals =
     arrivals
     |> list.map(fn(arrival) {

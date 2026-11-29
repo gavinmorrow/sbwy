@@ -13,7 +13,9 @@ import subway_gleam/gtfs/rt
 import subway_gleam/gtfs/st
 import subway_gleam/shared/component/arrival.{type Arrival}
 import subway_gleam/shared/component/last_updated
-import subway_gleam/shared/component/route_bullet.{type RouteBullet}
+import subway_gleam/shared/component/route_bullet.{
+  type RouteBullet, route_bullet,
+}
 import subway_gleam/shared/component/stop.{type Stop}
 import subway_gleam/shared/util/live_status.{type LiveStatus}
 import subway_gleam/shared/util/time.{type Time}
@@ -153,6 +155,7 @@ pub type Station {
     id: st.StopId,
     name: Option(String),
     description: StationDescription,
+    routes: List(RouteBullet),
     time: Timestamp,
   )
 }
@@ -161,19 +164,21 @@ fn station_decoder() -> decode.Decoder(Station) {
   use id <- decode.field("id", decode.string |> decode.map(st.StopId))
   use name <- decode.field("name", decode.optional(decode.string))
   use description <- decode.field("description", station_description_decoder())
+  use routes <- decode.field("routes", decode.list(of: route_bullet.decoder()))
   use time <- decode.field(
     "time",
     decode.int |> decode.map(timestamp.from_unix_seconds),
   )
-  Station(id:, name:, description:, time:) |> decode.success
+  Station(id:, name:, description:, routes:, time:) |> decode.success
 }
 
 fn station_to_json(stop: Station) -> json.Json {
-  let Station(id: st.StopId(id), name:, description:, time:) = stop
+  let Station(id: st.StopId(id), name:, description:, routes:, time:) = stop
   json.object([
     #("id", json.string(id)),
     #("name", json.nullable(name, json.string)),
     #("description", station_description_to_json(description)),
+    #("routes", json.array(routes, of: route_bullet.to_json)),
     #("time", json.int(timestamp.to_unix_seconds(time) |> float.round)),
   ])
 }
@@ -254,7 +259,7 @@ fn station_widget(
 ) -> Element(msg) {
   let stations_summary =
     list.map(stations, fn(station) {
-      let Station(id: _, name:, description:, time: _) = station
+      let Station(id: _, name:, description:, routes:, time: _) = station
       html.span([], [
         html.text(
           case description {
@@ -264,6 +269,10 @@ fn station_widget(
           <> ": "
           <> name |> option.unwrap(or: "unknown station"),
           // TODO: show time
+        ),
+        html.span(
+          [attribute.class("transfers")],
+          list.map(routes, route_bullet),
         ),
       ])
     })
