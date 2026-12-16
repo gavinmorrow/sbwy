@@ -126,7 +126,10 @@ pub fn list(
     _ ->
       html.aside([attribute.id("connecting-trains")], [
         html.h2([], [html.text("Transfers")]),
-        html.ol([], list.filter_map(connecting_trains, li(_, current_time))),
+        html.ol(
+          [attribute.class("connecting-trains-list")],
+          list.filter_map(connecting_trains, li(_, current_time)),
+        ),
         html.form(
           [
             attribute.class("clear-transfers-form"),
@@ -134,11 +137,14 @@ pub fn list(
             attribute.method("get"),
           ],
           [
-            html.a(
-              [attribute.href("/trip/" <> list_to_string(connecting_trains))],
-              [html.text("Expand")],
-            ),
             html.button([], [html.text("Clear transfers")]),
+            html.a(
+              [
+                attribute.class("expand-link"),
+                attribute.href("/trip/" <> list_to_string(connecting_trains)),
+              ],
+              [html.text("Expand (experimental)")],
+            ),
           ],
         ),
       ])

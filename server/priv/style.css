@@ -113,7 +113,7 @@ h2 {
     }
   }
 
-  & a {
+  & .connecting-trains-list a {
     color: var(--color-text);
     text-decoration: none;
 
@@ -139,6 +139,11 @@ h2 {
 
   & .clear-transfers-form {
     margin: 0.5em 0;
+
+    display: flex;
+    gap: 0.5em;
+    flex-wrap: wrap;
+    justify-content: space-between;
   }
 }
 
