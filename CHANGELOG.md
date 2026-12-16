@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/).
 
 ## [Unreleased]
 
+## 2026-12-16
+
+### Added
+
+- There is a new experimental "trip" page, which shows all the trains and
+  stations involved in a series of transfers. Expect many modifications and
+  changes to it in the near future.
+
 ## 2026-11-03
 
 ### Fixed
