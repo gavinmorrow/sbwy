@@ -218,7 +218,7 @@ pub fn view(model: Model) -> Element(msg) {
   html.div([], [
     // TODO: find a way to link this in the <body>
     html.link([attribute.rel("stylesheet"), attribute.href("/static/trip.css")]),
-    html.h1([], [html.text("Your Trip")]),
+    html.h1([], [html.text("Your Trip (experimental)")]),
     html.aside([], [
       last_updated.last_updated(at: last_updated, cur_time: current_time),
       html.br([]),
