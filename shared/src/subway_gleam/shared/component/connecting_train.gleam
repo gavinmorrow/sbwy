@@ -2,7 +2,7 @@ import gleam/bool
 import gleam/dynamic/decode
 import gleam/json.{type Json}
 import gleam/list
-import gleam/option.{type Option}
+import gleam/option.{type Option, None, Some}
 import gleam/result
 import gleam/string
 import gleam/time/timestamp.{type Timestamp}
@@ -66,23 +66,41 @@ pub fn to_json(connecting_train: ConnectingTrain) -> Json {
 }
 
 pub type ConnectingStop {
-  ConnectingStop(id: st.StopId, name: Result(String, Nil), time: Timestamp)
+  ConnectingStop(
+    id: st.StopId,
+    direction: st.Direction,
+    name: Result(String, Nil),
+    time: Timestamp,
+  )
 }
 
 fn connecting_stop_decoder() -> decode.Decoder(ConnectingStop) {
-  use id <- decode.field("id", decode.string |> decode.map(st.StopId))
+  use #(id, direction) <- decode.field(
+    "id",
+    decode.string
+      |> decode.then(fn(id) {
+        case st.parse_stop_id(id) {
+          Ok(#(id, Some(direction))) -> decode.success(#(id, direction))
+          Ok(#(_, None)) | Error(Nil) ->
+            decode.failure(
+              #(st.StopId(""), st.North),
+              expected: "#(StopId, Direction)",
+            )
+        }
+      }),
+  )
   use name <- decode.field(
     "name",
     decode.optional(decode.string) |> decode.map(option.to_result(_, Nil)),
   )
   use time <- decode.field("time", timestamp_json.decoder())
-  decode.success(ConnectingStop(id:, name:, time:))
+  decode.success(ConnectingStop(id:, direction:, name:, time:))
 }
 
 fn connecting_stop_to_json(connecting_stop: ConnectingStop) -> Json {
-  let ConnectingStop(id: st.StopId(id), name:, time:) = connecting_stop
+  let ConnectingStop(id:, direction:, name:, time:) = connecting_stop
   json.object([
-    #("id", json.string(id)),
+    #("id", json.string(st.stop_id_to_string(id, Some(direction)))),
     #("name", json.nullable(option.from_result(name), of: json.string)),
     #("time", timestamp_json.to_json(time)),
   ])
@@ -107,12 +125,12 @@ pub fn parts_to_string(
 ) -> String {
   let trip_id = rt.trip_id_to_string(trip_id)
   let departing_id = case departing_stop {
-    option.Some(st.StopId(id)) -> id
-    option.None -> ""
+    Some(st.StopId(id)) -> id
+    None -> ""
   }
   let arriving_id = case arriving_stop {
-    option.Some(st.StopId(id)) -> id
-    option.None -> ""
+    Some(st.StopId(id)) -> id
+    None -> ""
   }
   trip_id <> ":" <> departing_id <> "-" <> arriving_id
 }
@@ -165,12 +183,12 @@ fn li(
 
   // Filter to not show transfers that have finished.
   let is_finished = case arriving_stop {
-    option.Some(arriving_stop) -> {
+    Some(arriving_stop) -> {
       let dt = arriving_stop.time |> util.min_from(current_time.timestamp)
       dt < 0
     }
     // If the destination hasn't been chosen, the transfer isn't finished.
-    option.None -> False
+    None -> False
   }
   use <- bool.guard(when: is_finished, return: Error(Nil))
   // Ensure that there's no nothing transfers
@@ -184,7 +202,7 @@ fn li(
       route_bullet(route),
       html.span([attribute.class("lines")], [
         case departing_stop {
-          option.Some(ConnectingStop(id: _, name:, time:)) ->
+          Some(ConnectingStop(id: _, direction: _, name:, time:)) ->
             html.span([], case time |> util.min_from(current_time.timestamp) {
               dt if dt < 0 -> [
                 // Already departed
@@ -202,17 +220,17 @@ fn li(
                 arrival_time.arrival_time(time, current_time),
               ]
             })
-          option.None -> element.none()
+          None -> element.none()
         },
         case arriving_stop {
-          option.Some(ConnectingStop(id: _, name:, time:)) ->
+          Some(ConnectingStop(id: _, direction: _, name:, time:)) ->
             html.span([], [
               html.span([attribute.class("description")], [
                 html.text("Arriving: " <> result.unwrap(name, "unknown stop")),
               ]),
               arrival_time.arrival_time(time, current_time),
             ])
-          option.None -> element.none()
+          None -> element.none()
         },
       ]),
     ]),

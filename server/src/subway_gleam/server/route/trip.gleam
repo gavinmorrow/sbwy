@@ -273,11 +273,12 @@ fn map_connecting_stop(
   data: gtfs_store.Data,
   description: trip.StationDescription,
 ) -> #(trip.Station, List(Arrival)) {
-  let connecting_train.ConnectingStop(id:, name:, time:) = stop
+  let connecting_train.ConnectingStop(id:, direction:, name:, time:) = stop
   let arrivals =
     data
     |> gtfs_store.arrivals(id)
     |> result.unwrap(or: [])
+    |> list.filter(fn(stop) { stop.1.direction == direction })
     |> list.sort(by: fn(a, b) { timestamp.compare(a.1.time, b.1.time) })
 
   // Take just `num` trains before and after the current one

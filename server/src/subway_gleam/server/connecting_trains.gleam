@@ -157,10 +157,10 @@ fn connecting_stop(
   stops: List(rt.TrainStopping),
   schedule: st.Schedule,
 ) -> Option(connecting_train.ConnectingStop) {
-  use time <- option.map(
+  use rt.TrainStopping(time:, stop_id: _, direction:) <- option.map(
     list.find_map(in: stops, with: fn(stop) {
       case stop.stop_id == id {
-        True -> Ok(stop.time)
+        True -> Ok(stop)
         False -> Error(Nil)
       }
     })
@@ -169,6 +169,7 @@ fn connecting_stop(
 
   connecting_train.ConnectingStop(
     id:,
+    direction:,
     name: schedule.stations
       |> dict.get(id)
       |> result.map(fn(station) { station.name }),
