@@ -3,6 +3,7 @@ import gleam/float
 import gleam/json
 import gleam/list
 import gleam/option.{type Option}
+import gleam/string
 import gleam/time/timestamp.{type Timestamp}
 import lustre/attribute
 import lustre/element.{type Element}
@@ -237,7 +238,7 @@ fn layout_elem(layout: Layout, current_time: Time) -> Element(msg) {
   html.div(
     [attribute.class("layout")],
     list.map(rows, fn(row) {
-      html.div(
+      keyed.div(
         [attribute.class("row")],
         list.map(row, widget_elem(_, current_time)),
       )
@@ -245,12 +246,22 @@ fn layout_elem(layout: Layout, current_time: Time) -> Element(msg) {
   )
 }
 
-fn widget_elem(widget: Widget, current_time: Time) -> Element(msg) {
+fn widget_elem(widget: Widget, current_time: Time) -> #(String, Element(msg)) {
   case widget {
-    EmptyWidget -> html.div([], [])
-    TrainWidget(train:) -> train_widget(train, current_time)
-    StationsWidget(stations:, arrivals:) ->
-      station_widget(stations, arrivals, current_time)
+    EmptyWidget -> #("empty", html.div([], []))
+    TrainWidget(train:) -> #(
+      "train-" <> rt.trip_id_to_string(train.id),
+      train_widget(train, current_time),
+    )
+    StationsWidget(stations:, arrivals:) -> #(
+      "stations-"
+        <> list.map(stations, fn(station) {
+        let st.StopId(id) = station.id
+        id
+      })
+      |> string.join(with: "-"),
+      station_widget(stations, arrivals, current_time),
+    )
   }
 }
 
