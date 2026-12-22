@@ -8,6 +8,7 @@ import lustre/attribute
 import lustre/element.{type Element}
 import lustre/element/html
 import lustre/element/keyed
+import subway_gleam/shared/component/navbar.{navbar}
 
 import subway_gleam/gtfs/rt
 import subway_gleam/gtfs/st
@@ -227,6 +228,7 @@ pub fn view(model: Model) -> Element(msg) {
     html.main([attribute.id("connecting-trains")], [
       layout_elem(layout, current_time),
     ]),
+    navbar(),
   ])
 }
 
