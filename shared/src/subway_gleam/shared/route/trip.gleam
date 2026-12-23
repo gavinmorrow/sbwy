@@ -77,6 +77,7 @@ pub type Widget {
     stations: List(Station),
     /// Arrivals at any of the stations that are close in time to the transfer
     arrivals: List(Arrival),
+    transfer_timing: TransferTiming,
   )
 }
 
@@ -99,7 +100,11 @@ fn widget_decoder() -> decode.Decoder(Widget) {
         "arrivals",
         decode.list(of: arrival.decoder()),
       )
-      StationsWidget(stations:, arrivals:) |> decode.success
+      use transfer_timing <- decode.field(
+        "transfer_timing",
+        transfer_timing_decoder(),
+      )
+      StationsWidget(stations:, arrivals:, transfer_timing:) |> decode.success
     }
     _ -> decode.failure(widget_default, "Widget")
   }
@@ -113,12 +118,37 @@ fn widget_to_json(widget: Widget) -> json.Json {
         #("type", json.string("train_widget")),
         #("train", train_to_json(train)),
       ])
-    StationsWidget(stations:, arrivals:) ->
+    StationsWidget(stations:, arrivals:, transfer_timing:) ->
       json.object([
         #("type", json.string("station_widget")),
         #("stations", json.array(stations, of: station_to_json)),
         #("arrivals", json.array(arrivals, of: arrival.to_json)),
+        #("transfer_timing", transfer_timing_to_json(transfer_timing)),
       ])
+  }
+}
+
+pub type TransferTiming {
+  OnTime
+  Rush
+  TooLate
+}
+
+fn transfer_timing_decoder() -> decode.Decoder(TransferTiming) {
+  use variant <- decode.then(decode.string)
+  case variant {
+    "on_time" -> decode.success(OnTime)
+    "rush" -> decode.success(Rush)
+    "too_late" -> decode.success(TooLate)
+    _ -> decode.failure(OnTime, "TransferTiming")
+  }
+}
+
+fn transfer_timing_to_json(transfer_timing: TransferTiming) -> json.Json {
+  case transfer_timing {
+    OnTime -> json.string("on_time")
+    Rush -> json.string("rush")
+    TooLate -> json.string("too_late")
   }
 }
 
@@ -253,14 +283,14 @@ fn widget_elem(widget: Widget, current_time: Time) -> #(String, Element(msg)) {
       "train-" <> rt.trip_id_to_string(train.id),
       train_widget(train, current_time),
     )
-    StationsWidget(stations:, arrivals:) -> #(
+    StationsWidget(stations:, arrivals:, transfer_timing:) -> #(
       "stations-"
         <> list.map(stations, fn(station) {
         let st.StopId(id) = station.id
         id
       })
       |> string.join(with: "-"),
-      station_widget(stations, arrivals, current_time),
+      station_widget(stations, arrivals, transfer_timing, current_time),
     )
   }
 }
@@ -268,6 +298,7 @@ fn widget_elem(widget: Widget, current_time: Time) -> #(String, Element(msg)) {
 fn station_widget(
   stations: List(Station),
   arrivals: List(Arrival),
+  transfer_timing: TransferTiming,
   current_time: Time,
 ) -> Element(msg) {
   let stations_summary =
@@ -292,10 +323,21 @@ fn station_widget(
   html.details([attribute.open(True)], [
     html.summary([], stations_summary |> list.intersperse(html.br([]))),
     keyed.ol(
-      [attribute.class("arrival-list")],
+      [
+        attribute.class("arrival-list"),
+        attribute.class(transfer_timing_to_class(transfer_timing)),
+      ],
       list.filter_map(arrivals, arrival.li(_, at: current_time)),
     ),
   ])
+}
+
+fn transfer_timing_to_class(transfer_timing: TransferTiming) -> String {
+  case transfer_timing {
+    OnTime -> "transfer-on-time"
+    Rush -> "transfer-rush"
+    TooLate -> "transfer-too-late"
+  }
 }
 
 fn train_widget(train: Train, current_time: Time) -> Element(msg) {

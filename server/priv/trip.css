@@ -8,8 +8,10 @@
     flex-direction: row;
     gap: 1em;
 
-    --border-color: var(--color-bg-row-highlight);
-    border: 1px solid var(--border-color);
+    box-sizing: border-box;
+    --border-color: oklch(from var(--color-bg-row-highlight) l c h);
+    --border-width: 1px;
+    border: var(--border-width) solid var(--border-color);
     border-radius: calc((var(--bullet-size) + var(--padding)) / sqrt(2));
     --padding: 0.25em;
     padding: var(--padding);
@@ -23,6 +25,21 @@
     summary {
       margin: var(--padding) 0;
       margin-left: var(--padding);
+    }
+
+    /* Color the border when transfer is running late */
+    /* Unused class: .transfer-on-time */
+    &:has(.transfer-rush) {
+      --border-color: oklch(from var(--color-bg-row-highlight) 0.6 0.15 90);
+      border-width: 4px;
+      border-style: double;
+      margin: calc(var(--border-width) - 4px);
+    }
+    &:has(.transfer-too-late) {
+      --border-color: oklch(from var(--color-bg-row-highlight) 0.6 0.15 0);
+      border-width: 4px;
+      border-style: double;
+      margin: calc(var(--border-width) - 4px);
     }
 
     & > * {

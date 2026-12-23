@@ -1,8 +1,10 @@
 import gleam/dict
 import gleam/list
 import gleam/option.{type Option}
+import gleam/order
 import gleam/result
 import gleam/set
+import gleam/time/duration
 import gleam/time/timestamp
 import lustre/attribute
 import lustre/element/html
@@ -77,7 +79,7 @@ pub fn model(state: state.State, trip_str: String) -> Result(Model, Nil) {
 fn layout(
   connections: List(connecting_train.ConnectingTrain),
   acc_rows: List(List(trip.Widget)),
-  acc_stations: List(#(trip.Station, List(Arrival))),
+  acc_stations: List(#(trip.Station, #(List(Arrival), timestamp.Timestamp))),
   schedule: st.Schedule,
   data: gtfs_store.Data,
 ) -> trip.Layout {
@@ -230,14 +232,42 @@ fn filter_trip_stops(
   }
 }
 
-fn station_widget(stops: List(#(trip.Station, List(Arrival)))) -> trip.Widget {
-  let #(stations, arrivals) = list.unzip(stops)
+fn station_widget(
+  stops: List(#(trip.Station, #(List(Arrival), timestamp.Timestamp))),
+) -> trip.Widget {
+  let #(stations, station_data) = list.unzip(stops)
+  let #(arrivals, timestamps) = list.unzip(station_data)
   let arrivals =
     arrivals
     |> list.flatten
     |> deduplicate_and_sort_arrivals
+  let transfer_timing =
+    timestamps
+    |> list.window_by_2
+    |> list.map(fn(times) {
+      case timestamp.difference(times.0, times.1) |> duration.to_seconds {
+        d if d <. 0.0 -> trip.TooLate
+        d if d <. 60.0 -> trip.Rush
+        _ -> trip.OnTime
+      }
+    })
+    |> list.max(fn(a, b) {
+      case a, b {
+        trip.TooLate, trip.TooLate
+        | trip.Rush, trip.Rush
+        | trip.OnTime, trip.OnTime
+        -> order.Eq
 
-  trip.StationsWidget(stations:, arrivals:)
+        trip.TooLate, _ -> order.Gt
+        _, trip.TooLate -> order.Lt
+
+        trip.Rush, _ -> order.Gt
+        _, trip.Rush -> order.Lt
+      }
+    })
+    |> result.unwrap(or: trip.OnTime)
+
+  trip.StationsWidget(stations:, arrivals:, transfer_timing:)
 }
 
 fn deduplicate_and_sort_arrivals(arrivals: List(Arrival)) -> List(Arrival) {
@@ -272,7 +302,7 @@ fn map_connecting_stop(
   schedule: st.Schedule,
   data: gtfs_store.Data,
   description: trip.StationDescription,
-) -> #(trip.Station, List(Arrival)) {
+) -> #(trip.Station, #(List(Arrival), timestamp.Timestamp)) {
   let connecting_train.ConnectingStop(id:, direction:, name:, time:) = stop
   let arrivals =
     data
@@ -327,5 +357,5 @@ fn map_connecting_stop(
         highlighted: trip_id == trip.id,
       )
     })
-  #(station, arrivals)
+  #(station, #(arrivals, time))
 }
