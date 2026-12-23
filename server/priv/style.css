@@ -1,5 +1,6 @@
 :root {
   --color-bg-0: oklch(0.1 0.05 265.55);
+  --color-bg-0-5: oklch(from var(--color-bg-0) 0.15 c h);
   --color-bg-1: oklch(from var(--color-bg-0) 0.2 c h);
   --color-bg-btn-highlight: oklch(from var(--color-bg-1) 0.3 c h);
   --color-bg-row-highlight: oklch(from var(--color-bg-1) 0.4 c h);

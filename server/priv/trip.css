@@ -1,15 +1,38 @@
 .layout {
   display: flex;
   flex-direction: column;
+  gap: 0.5lh;
 
   & .row {
     display: flex;
     flex-direction: row;
     gap: 1em;
 
+    --border-color: var(--color-bg-row-highlight);
+    border: 1px solid var(--border-color);
+    border-radius: calc((var(--bullet-size) + var(--padding)) / sqrt(2));
+    --padding: 0.25em;
+    padding: var(--padding);
+    padding-top: var(--padding);
+    li:first-child > a {
+      margin-top: 0;
+    }
+    li:last-child > a {
+      margin-bottom: 0;
+    }
+    summary {
+      margin: var(--padding) 0;
+      margin-left: var(--padding);
+    }
+
     & > * {
       /* Split evenly between widgets */
       flex: 1;
+    }
+
+    ol,
+    ul {
+      margin: 0;
     }
   }
 }
