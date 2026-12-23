@@ -34,5 +34,12 @@
     ul {
       margin: 0;
     }
+
+    .arrival-list li a {
+      /* Disable the flashing animation */
+      --li-color-bg: var(--li-normal-color-bg);
+      --li-color-text: var(--li-normal-color-text);
+      animation: none;
+    }
   }
 }
