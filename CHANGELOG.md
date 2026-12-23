@@ -6,6 +6,25 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/).
 
 ## [Unreleased]
 
+This one is big for the trip page! :D
+
+### Added
+
+- The trip page will now show warning colors: yellow when a transfer is close
+  (within a minute); or red (too late).
+- The trip page now has better visual separation between sections.
+
+### Changed
+
+- The trip page now shows 2 trains before/after each arrival, instead of 3.
+- The trip page will no longer show the flashing animation when a train is
+  arriving at a station.
+
+### Fixed
+
+- The trips page will now only show arrivals in the correct direction at a stop.
+- The trips page now has a navigation bar at the bottom.
+
 ## 2026-12-16
 
 ### Added
