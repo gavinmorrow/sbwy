@@ -51,6 +51,13 @@ fn to_html(lustre_res: LustreRes(msg)) -> element.Element(msg) {
         attribute.name("robots"),
         attribute.content("noindex, nofollow"),
       ]),
+      html.meta([
+        attribute.name("theme-color"),
+        attribute.content({
+          // var(--color-bg-0)
+          "oklch(0.1 0.05 265.55)"
+        }),
+      ]),
       html.link([
         attribute.rel("stylesheet"),
         attribute.href("/static/style.css"),
