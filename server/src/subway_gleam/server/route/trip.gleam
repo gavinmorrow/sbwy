@@ -282,7 +282,7 @@ fn map_connecting_stop(
     |> list.sort(by: fn(a, b) { timestamp.compare(a.1.time, b.1.time) })
 
   // Take just `num` trains before and after the current one
-  let num = 3
+  let num = 2
   let #(before, after) =
     arrivals
     |> list.split_while(satisfying: fn(arrival) {
